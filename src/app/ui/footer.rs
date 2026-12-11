@@ -1,43 +1,17 @@
 use backend::DataProvider;
-use ratatui::{
-    Frame,
-    layout::{Alignment, Rect},
-    style::Style,
-    widgets::{Block, Borders, Paragraph, Wrap},
-};
+use ratatui::widgets::{Paragraph, Wrap};
 
-use crate::app::{App, keymap::Keymap};
+use crate::app::{
+    App,
+    keymap::{Keymap, PREVIEW_TOGGLE},
+};
 
 use super::{ControlType, UICommand, UIComponents};
 
 const SEPARATOR: &str = " | ";
 
-pub fn get_footer_height<D: DataProvider>(
-    width: u16,
-    ui_components: &UIComponents,
-    app: &App<D>,
-) -> u16 {
-    let footer_text = get_footer_text(ui_components, app);
-    footer_text.len() as u16 / width + 1
-}
-
-pub fn render_footer<D: DataProvider>(
-    frame: &mut Frame,
-    area: Rect,
-    ui_components: &UIComponents,
-    app: &App<D>,
-) {
-    let footer_text = get_footer_text(ui_components, app);
-    let footer = Paragraph::new(footer_text)
-        .alignment(Alignment::Left)
-        .wrap(Wrap { trim: false })
-        .block(
-            Block::default()
-                .borders(Borders::NONE)
-                .style(Style::default()),
-        );
-
-    frame.render_widget(footer, area);
+pub fn footer<D: DataProvider>(ui_components: &UIComponents, app: &App<D>) -> Paragraph<'static> {
+    Paragraph::new(get_footer_text(ui_components, app)).wrap(Wrap { trim: false })
 }
 
 fn get_footer_text<D: DataProvider>(ui_components: &UIComponents, app: &App<D>) -> String {
@@ -48,6 +22,14 @@ fn get_footer_text<D: DataProvider>(ui_components: &UIComponents, app: &App<D>) 
     match (editor_mode, multi_select_mode) {
         (true, false) => get_editor_mode_text(ui_components),
         (false, true) => get_multi_select_text(ui_components),
+        (false, false)
+            if ui_components.active_control == ControlType::EntryContentTxt
+                && ui_components.editor.is_previewing() =>
+        {
+            format!(
+                "j/k: Scroll | PgUp/PgDn: Page | g/G: Top/End | {PREVIEW_TOGGLE}: Close | Enter: Edit | Esc: List | Ctrl-f: Fullscreen"
+            )
+        }
         _ => get_standard_text(ui_components, app),
     }
 }
@@ -85,6 +67,11 @@ fn get_standard_text<D: DataProvider>(ui_components: &UIComponents, app: &App<D>
     ];
 
     if ui_components.active_control == ControlType::EntriesList {
+        footer_parts.push(if ui_components.editor.is_previewing() {
+            format!("{PREVIEW_TOGGLE}: Close preview | Tab: Read")
+        } else {
+            format!("{PREVIEW_TOGGLE}: Preview")
+        });
         if app.filter.is_none() {
             let show_filter_keymap: Vec<_> = ui_components
                 .entries_list_keymaps

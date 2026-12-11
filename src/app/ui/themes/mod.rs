@@ -1,6 +1,7 @@
 mod editor_styles;
 mod general_styles;
 mod journals_list_styles;
+mod markdown_styles;
 mod msgbox;
 mod style;
 
@@ -13,6 +14,7 @@ use serde::{Deserialize, Serialize};
 pub use editor_styles::EditorStyles;
 pub use general_styles::GeneralStyles;
 pub use journals_list_styles::JournalsListStyles;
+pub use markdown_styles::MarkdownStyles;
 pub use msgbox::MsgBoxColors;
 pub use style::Style;
 
@@ -34,6 +36,8 @@ pub struct Styles {
     pub journals_list: JournalsListStyles,
     #[serde(default)]
     pub editor: EditorStyles,
+    #[serde(default)]
+    pub markdown: MarkdownStyles,
     #[serde(default)]
     pub msgbox: MsgBoxColors,
 }
@@ -151,11 +155,19 @@ mod tests {
     fn serialize_default_round_trips() {
         let text = Styles::serialize_default().unwrap();
         let styles = Styles::deserialize(&text).unwrap();
+        assert_eq!(styles.markdown, MarkdownStyles::default());
 
         assert_eq!(styles.general, GeneralStyles::default());
         assert_eq!(styles.journals_list, JournalsListStyles::default());
         assert_eq!(styles.editor, EditorStyles::default());
         assert_eq!(styles.msgbox, MsgBoxColors::default());
+    }
+
+    #[test]
+    fn partial_markdown_theme_keeps_other_defaults() {
+        let styles = Styles::deserialize("[markdown.link]\nfg = 'Red'").unwrap();
+        assert_eq!(styles.markdown.link.fg, Some(Color::Red));
+        assert_eq!(styles.markdown.heading1, MarkdownStyles::default().heading1);
     }
 
     #[test]

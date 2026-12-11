@@ -6,34 +6,37 @@ use ratatui::{
     widgets::{Paragraph, Wrap},
 };
 
-use super::{Row, markdown::Inlines};
+use super::{Prefix, Row, markdown::Inlines};
 
 // A vertical rule with one space on either side.
 pub const GUTTER: u16 = 3;
 
 pub fn layout<'a>(
-    events: &mut impl Iterator<Item = Event<'a>>,
+    events: &mut std::iter::Peekable<impl Iterator<Item = Event<'a>>>,
     alignments: &[Alignment],
     width: u16,
+    prefix: Prefix,
+    first_id: usize,
+    inline: &mut Inlines,
 ) -> Vec<Row> {
     let mut rows = Vec::new();
     let mut cells = Vec::new();
-    let mut inline = Inlines::default();
-    for event in events {
+    while let Some(event) = events.next() {
         match event {
             Event::End(TagEnd::TableCell) => cells.push(std::mem::take(&mut inline.line)),
             Event::End(TagEnd::TableRow | TagEnd::TableHead) => {
                 rows.push(std::mem::take(&mut cells))
             }
             Event::End(TagEnd::Table) => break,
-            event => inline.event(event),
+            event => inline.event(event, events.peek()),
         }
     }
     let Some(headers) = rows.first() else {
         return Vec::new();
     };
-    let Some(widths) = column_widths(headers, &rows, width) else {
-        return labeled_rows(rows, width);
+    let available = width - prefix.width(width);
+    let Some(widths) = column_widths(headers, &rows, available) else {
+        return labeled_rows(rows, width, prefix, first_id);
     };
     rows.into_iter()
         .enumerate()
@@ -55,7 +58,7 @@ pub fn layout<'a>(
                     (*width, paragraph)
                 })
                 .collect();
-            Row::new(columns)
+            Row::new(first_id + i, prefix.for_row(i), columns)
         })
         .collect()
 }
@@ -90,30 +93,41 @@ fn column_widths(headers: &[Line], rows: &[Vec<Line>], width: u16) -> Option<Vec
     Some(widths.into_iter().map(|w| w as u16).collect())
 }
 
-fn labeled_rows(rows: Vec<Vec<Line<'static>>>, width: u16) -> Vec<Row> {
+fn labeled_rows(
+    rows: Vec<Vec<Line<'static>>>,
+    width: u16,
+    prefix: Prefix,
+    first_id: usize,
+) -> Vec<Row> {
     let mut rows = rows.into_iter();
     let headers = rows.next().unwrap_or_default();
     if rows.len() == 0 {
-        return headers
-            .into_iter()
-            .map(|cell| Row::text(cell.bold(), width))
-            .collect();
+        let labels: Vec<_> = headers.into_iter().map(|cell| cell.bold()).collect();
+        return vec![Row::text(first_id, prefix, labels, width)];
     }
-    let mut result = Vec::new();
-    for row in rows {
-        if !result.is_empty() {
-            result.push(Row::text(Line::default(), width));
-        }
-        for (i, (header, cell)) in headers.iter().zip(row).enumerate() {
-            let mut line = if header.width() == 0 {
-                Line::from(format!("Column {}", i + 1))
-            } else {
-                header.clone()
-            };
-            line.push_span(": ");
-            line.spans.extend(cell.spans);
-            result.push(Row::text(line, width));
-        }
-    }
-    result
+
+    // One logical row per record keeps anchors stable across the two table layouts.
+    let count = rows.len();
+    rows.enumerate()
+        .map(|(index, row)| {
+            let mut lines = Vec::with_capacity(headers.len() + 1);
+            for (i, (header, cell)) in headers.iter().zip(row).enumerate() {
+                let mut line = if header.width() == 0 {
+                    Line::from(format!("Column {}", i + 1))
+                } else {
+                    header.clone()
+                };
+                line.push_span(": ");
+                for span in &mut line.spans {
+                    span.style = span.style.bold();
+                }
+                line.spans.extend(cell.spans);
+                lines.push(line);
+            }
+            if index + 1 < count {
+                lines.push(Line::default());
+            }
+            Row::text(first_id + index + 1, prefix.for_row(index), lines, width)
+        })
+        .collect()
 }

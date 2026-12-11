@@ -1,8 +1,16 @@
 use crossterm::event::{KeyCode, KeyModifiers};
-use ratatui::{Terminal, backend::TestBackend, style::Modifier};
+use ratatui::{
+    Terminal,
+    backend::TestBackend,
+    style::{Color, Modifier},
+};
 
 use super::create_default_app;
-use crate::app::{UIComponents, keymap::Input, ui::ControlType};
+use crate::app::{
+    UIComponents,
+    keymap::Input,
+    ui::{ControlType, Styles},
+};
 
 #[tokio::test]
 async fn focused_preview_scrolls_wrapped_text_without_editing_source() {
@@ -13,12 +21,14 @@ async fn focused_preview_scrolls_wrapped_text_without_editing_source() {
     let words = ('a'..='z')
         .map(|c| c.to_string().repeat(35))
         .collect::<Vec<_>>();
-    let source = format!("**{}** {}", words[0], words[1..].join(" "));
+    let source = format!("**[{}](url)** {}", words[0], words[1..].join(" "));
     app.update_current_entry_content(source.clone())
         .await
         .unwrap();
 
-    let mut ui = UIComponents::new(Default::default());
+    let mut styles = Styles::default();
+    styles.markdown.link.fg = Some(Color::Magenta);
+    let mut ui = UIComponents::new(styles);
     ui.set_current_entry(Some(0), &mut app);
     let mut terminal = Terminal::new(TestBackend::new(42, 14)).unwrap();
     let key = |code| Input::new(code, KeyModifiers::NONE);
@@ -28,10 +38,21 @@ async fn focused_preview_scrolls_wrapped_text_without_editing_source() {
     let frame = terminal.draw(|f| ui.render_ui(f, &app)).unwrap();
     let first = &frame.buffer[(1, 1)];
     assert_eq!(first.symbol(), "a");
-    assert!(first.modifier.contains(Modifier::BOLD));
+    assert_eq!(frame.buffer[(41, 1)].symbol(), "▲");
+    assert_eq!(first.fg, Color::Magenta);
+    assert!(
+        first
+            .modifier
+            .contains(Modifier::BOLD | Modifier::UNDERLINED)
+    );
     let second = &frame.buffer[(1, 2)];
     assert_eq!(second.symbol(), "b");
-    assert!(!second.modifier.contains(Modifier::BOLD));
+    assert_ne!(second.fg, Color::Magenta);
+    assert!(
+        !second
+            .modifier
+            .intersects(Modifier::BOLD | Modifier::UNDERLINED)
+    );
 
     ui.handle_input(&key(KeyCode::Down), &mut app)
         .await
@@ -49,6 +70,33 @@ async fn focused_preview_scrolls_wrapped_text_without_editing_source() {
         app.get_current_entry().unwrap().content,
         format!("{source}!")
     );
+}
+
+#[tokio::test]
+async fn closing_preview_restores_normal_mode_paste() {
+    let mut app = create_default_app();
+    app.load_entries().await.unwrap();
+    let mut ui = UIComponents::new(Default::default());
+    ui.set_current_entry(Some(0), &mut app);
+
+    // Yank the last character, visit the preview, then paste in the editor.
+    for code in [
+        KeyCode::Tab,
+        KeyCode::Char('v'),
+        KeyCode::Char('h'),
+        KeyCode::Char('y'),
+        KeyCode::Esc,
+        KeyCode::Char('p'),
+        KeyCode::Tab,
+        KeyCode::Char('p'),
+        KeyCode::Char('p'),
+        KeyCode::Char('s'),
+    ] {
+        ui.handle_input(&Input::new(code, KeyModifiers::NONE), &mut app)
+            .await
+            .unwrap();
+    }
+    assert_eq!(app.get_current_entry().unwrap().content, "Content 11");
 }
 
 #[tokio::test]

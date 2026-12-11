@@ -12,6 +12,16 @@ pub struct Style {
     pub underline_color: Option<Color>,
 }
 
+impl Style {
+    /// Apply theme modifiers without clearing surrounding Markdown emphasis.
+    pub fn overlay(self) -> RataStyle {
+        RataStyle {
+            sub_modifier: Modifier::empty(),
+            ..self.into()
+        }
+    }
+}
+
 impl From<Style> for RataStyle {
     fn from(style: Style) -> Self {
         let mut rata_style = RataStyle {

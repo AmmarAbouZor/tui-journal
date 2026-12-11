@@ -94,7 +94,7 @@ Before opening a PR, please read the [Contribution and AI Policy](#contribution-
 - [x]  Edit journals content with external text editor from within the app.
 - [x]  Filter & Search functionalities.
 - [x]  Customize themes.
-- [ ]  Preview mode for journals supporting Markdown highlighting and word wrapping.
+- [x]  Preview mode for journals supporting Markdown highlighting and word wrapping.
 - [ ]  Add mouse support
 - [ ]  Improve app input and rending cycle using app events to support real concurrency within the app.
 
@@ -231,6 +231,22 @@ Options:
   -h, --help                          Print help
   -V, --version                       Print version
 ```
+
+### Markdown preview
+
+Press `p` in the journals list to toggle the preview. Select another journal to preview it, or press `Tab` to focus the preview. Tables switch to labeled rows when the pane is too narrow.
+
+| Key in preview | Action |
+| --- | --- |
+| `j` / `k` or Down / Up | Scroll one line |
+| Page Down / Page Up | Scroll one page |
+| `g` / `G` or Home / End | Jump to the top / bottom |
+| `Ctrl-f` | Toggle fullscreen |
+| `Esc` | Return to the list, keeping preview enabled |
+| `p` | Close preview and return to normal editor mode |
+| `Enter` | Edit the original Markdown |
+
+In the editor's normal mode, `p` still pastes. See [Markdown styles](THEMES.md#themes-groups) to customize the preview.
 
 ## Configuration
 

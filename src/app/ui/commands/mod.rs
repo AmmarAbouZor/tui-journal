@@ -183,7 +183,7 @@ impl UICommand {
             }
             UICommand::TogglePreview => CommandInfo::new(
                 "Markdown preview",
-                "Toggle the Markdown preview of the journal content",
+                "Toggle preview from the list or preview. Tab to read, j/k or PgUp/PgDn to scroll, g/G for top/end, Esc for list",
             ),
             UICommand::ToggleEditorVisualMode => CommandInfo::new(
                 "Toggle Editor Visual Mode",

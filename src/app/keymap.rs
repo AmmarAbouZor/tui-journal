@@ -162,12 +162,14 @@ pub(crate) fn get_global_keymaps() -> Vec<Keymap> {
     ]
 }
 
+pub const PREVIEW_TOGGLE: Input = Input {
+    key_code: KeyCode::Char('p'),
+    modifiers: KeyModifiers::NONE,
+};
+
 pub fn get_entries_list_keymaps() -> Vec<Keymap> {
     vec![
-        Keymap::new(
-            Input::new(KeyCode::Char('p'), KeyModifiers::NONE),
-            UICommand::TogglePreview,
-        ),
+        Keymap::new(PREVIEW_TOGGLE, UICommand::TogglePreview),
         Keymap::new(
             Input::new(KeyCode::Up, KeyModifiers::NONE),
             UICommand::SelectedPrevEntry,

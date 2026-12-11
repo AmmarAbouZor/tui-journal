@@ -10,16 +10,19 @@ use ratatui::{
     widgets::{Block, Borders, Scrollbar, ScrollbarOrientation, ScrollbarState},
 };
 
-use crate::app::{App, keymap::Input, runner::HandleInputReturnType};
-
 use backend::DataProvider;
 use tui_textarea::{CursorMove, Scrolling, TextArea};
 
-mod preview;
+use crate::app::{
+    App,
+    keymap::{Input, Keymap, PREVIEW_TOGGLE},
+    runner::HandleInputReturnType,
+};
 
-use super::Styles;
-use super::commands::ClipboardOperation;
+use super::{Styles, UICommand, commands::ClipboardOperation};
 use preview::Preview;
+
+mod preview;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EditorMode {
@@ -30,7 +33,7 @@ pub enum EditorMode {
 
 pub struct Editor<'a> {
     text_area: TextArea<'a>,
-    pub preview: Option<Preview>,
+    preview: Option<Preview>,
     mode: EditorMode,
     is_active: bool,
     is_dirty: bool,
@@ -155,12 +158,32 @@ impl<'a> Editor<'a> {
         Ok(HandleInputReturnType::NotFound)
     }
 
+    pub fn is_previewing(&self) -> bool {
+        self.preview.is_some()
+    }
+
+    pub fn command_for_input(&self, input: &Input, bindings: &[Keymap]) -> Option<UICommand> {
+        if self.is_previewing() && *input == PREVIEW_TOGGLE {
+            return Some(UICommand::TogglePreview);
+        }
+        bindings
+            .iter()
+            .find(|binding| binding.key == *input)
+            .map(|binding| binding.command)
+            .filter(|command| !self.is_previewing() || *command == UICommand::BackEditorNormalMode)
+    }
+
     pub fn handle_input<D: DataProvider>(
         &mut self,
         input: &Input,
         app: &App<D>,
     ) -> anyhow::Result<HandleInputReturnType> {
         debug_assert!(!self.is_insert_mode());
+
+        if let Some(preview) = &mut self.preview {
+            preview.handle_input(input);
+            return Ok(HandleInputReturnType::Handled);
+        }
 
         if app.get_current_entry().is_none() {
             return Ok(HandleInputReturnType::Handled);
@@ -446,7 +469,8 @@ impl<'a> Editor<'a> {
             let viewport = block.inner(area);
             frame.render_widget(block, area);
             frame.buffer_mut().set_style(viewport, Style::reset());
-            preview.render(frame, viewport);
+            preview.render(frame, viewport, &styles.markdown);
+            self.render_vertical_scrollbar(frame, area);
             return;
         }
         self.text_area.set_block(block);
@@ -476,18 +500,23 @@ impl<'a> Editor<'a> {
         self.render_horizontal_scrollbar(frame, area);
     }
 
-    pub fn render_vertical_scrollbar(&mut self, frame: &mut Frame, area: Rect) {
-        let lines_count = self.text_area.lines().len();
-
-        if lines_count as u16 <= area.height - 2 {
+    fn render_vertical_scrollbar(&self, frame: &mut Frame, area: Rect) {
+        let height = usize::from(area.height.saturating_sub(2));
+        if height == 0 {
             return;
         }
-
-        let (row, _) = self.text_area.cursor();
-
-        let mut state = ScrollbarState::default()
-            .content_length(lines_count)
-            .position(row);
+        let mut state = if let Some(preview) = &self.preview {
+            let Some(state) = preview.scrollbar() else {
+                return;
+            };
+            state
+        } else {
+            let lines = self.text_area.lines().len();
+            if lines <= height {
+                return;
+            }
+            ScrollbarState::new(lines).position(self.text_area.cursor().0)
+        };
 
         let scrollbar = Scrollbar::new(ScrollbarOrientation::VerticalRight)
             .begin_symbol(Some("▲"))

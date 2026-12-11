@@ -1,6 +1,6 @@
 # TUI-Journal Custom Themes:
 
-It's possible to override the styles used in the app or parts of them. Custom themes will be read from the file `theme.toml` in the configuration directory of `tui-journal`.
+It's possible to override the styles used in the app or parts of them. Custom themes will be read from the file `themes.toml` in the configuration directory of `tui-journal`.
 
 ## Table of Contents
 
@@ -39,6 +39,7 @@ Themes are divided into the following groups:
 - **general**: Styles for general controls in the app, including journal pop-ups, filter and sorting pop-ups, and more.
 - **journals_list**: Styles for the main list of journals. These styles are differentiated from the general ones since they are more important and contain more information than general list items.
 - **editor**: Styles for the built-in editor.
+- **markdown**: Preview styles for `heading1`, `heading2`, `heading3`, `subheading` (levels 4–6), `quote`, `marker` (quote bars and list markers), `inline_code`, `code_block`, `link` (including images), and `completed_task`. Omitted styles use their defaults.
 - **msgbox**: Colors for message-box prompts (Questions, Errors, Warnings, etc.).
 
 ### Themes Types:
@@ -121,6 +122,11 @@ modifiers = "BOLD"
 fg = "Green"
 bg = "LightGreen"
 modifiers = "RAPID_BLINK"
+
+[markdown]
+heading1 = { fg = "LightBlue", modifiers = "BOLD | UNDERLINED" }
+link = { fg = "LightCyan", modifiers = "UNDERLINED" }
+code_block = { fg = "White", bg = "DarkGray" }
 
 [msgbox]
 error = "#105577"

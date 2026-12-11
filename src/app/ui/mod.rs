@@ -9,7 +9,7 @@ use self::{
     entry_popup::{EntryPopup, EntryPopupInputReturn},
     export_popup::ExportPopup,
     filter_popup::FilterPopup,
-    footer::{get_footer_height, render_footer},
+    footer::footer,
     fuzz_find::FuzzFindPopup,
     help_popup::{HelpInputInputReturn, HelpPopup},
     msg_box::{MsgBox, MsgBoxActions, MsgBoxType},
@@ -128,14 +128,15 @@ impl UIComponents<'_> {
     where
         D: DataProvider,
     {
-        let footer_height = get_footer_height(f.area().width, self, app);
+        let footer = footer(self, app);
+        let footer_height = footer.line_count(f.area().width) as u16;
 
         let chunks = Layout::default()
             .direction(Direction::Vertical)
             .constraints([Constraint::Min(2), Constraint::Length(footer_height)].as_ref())
             .split(f.area());
 
-        render_footer(f, chunks[1], self, app);
+        f.render_widget(footer, chunks[1]);
         if app.state.full_screen {
             match self.active_control {
                 ControlType::EntriesList => {
@@ -198,8 +199,8 @@ impl UIComponents<'_> {
         }
 
         if self.editor.is_prioritized() {
-            if let Some(key) = self.editor_keymaps.iter().find(|c| &c.key == input) {
-                let command_result = key.command.clone().execute(self, app).await?;
+            if let Some(command) = self.editor.command_for_input(input, &self.editor_keymaps) {
+                let command_result = command.execute(self, app).await?;
                 if matches!(command_result, HandleInputReturnType::Handled) {
                     return Ok(command_result);
                 }
@@ -234,18 +235,10 @@ impl UIComponents<'_> {
                     }
                 }
                 ControlType::EntryContentTxt => {
-                    if let Some(command) = self
-                        .editor_keymaps
-                        .iter()
-                        .find(|c| &c.key == input)
-                        .map(|c| c.command)
-                        && (self.editor.preview.is_none()
-                            || command == UICommand::BackEditorNormalMode)
+                    if let Some(command) =
+                        self.editor.command_for_input(input, &self.editor_keymaps)
                     {
                         command.execute(self, app).await
-                    } else if let Some(preview) = &mut self.editor.preview {
-                        preview.handle_input(input);
-                        Ok(HandleInputReturnType::Handled)
                     } else {
                         self.editor.handle_input(input, app)
                     }
